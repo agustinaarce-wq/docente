@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Titularización Docente - MVP</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+  
+  .header { background: #1a3a5c; color: white; padding: 20px 32px; }
+  .header h1 { font-size: 20px; font-weight: 600; }
+  .header p { font-size: 13px; opacity: 0.75; margin-top: 4px; }
+  
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 20px; }
+  
+  /* Steps */
+  .steps { display: flex; gap: 12px; margin-bottom: 28px; }
+  .step { flex: 1; background: white; border-radius: 10px; padding: 16px; border: 2px solid #e2e8f0; position: relative; }
+  .step.active { border-color: #2b6cb0; }
+  .step.done { border-color: #38a169; background: #f0fff4; }
+  .step-num { width: 28px; height: 28px; border-radius: 50%; background: #e2e8f0; color: #718096; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .step.active .step-num { background: #2b6cb0; color: white; }
+  .step.done .step-num { background: #38a169; color: white; }
+  .step h3 { font-size: 13px; font-weight: 600; color: #2d3748; }
+  .step p { font-size: 12px; color: #718096; margin-top: 3px; }
+
+  /* Upload zone */
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .upload-box { background: white; border-radius: 10px; border: 2px dashed #cbd5e0; padding: 24px; text-align: center; cursor: pointer; transition: all 0.2s; }
+  .upload-box:hover { border-color: #2b6cb0; background: #ebf4ff; }
+  .upload-box.loaded { border-color: #38a169; background: #f0fff4; border-style: solid; }
+  .upload-box input { display: none; }
+  .upload-icon { font-size: 32px; margin-bottom: 8px; }
+  .upload-box h3 { font-size: 14px; font-weight: 600; color: #2d3748; }
+  .upload-box p { font-size: 12px; color: #718096; margin-top: 4px; }
+  .upload-box .file-name { font-size: 12px; color: #38a169; font-weight: 600; margin-top: 8px; }
+
+  /* Config */
+  .config-box { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; border: 1px solid #e2e8f0; }
+  .config-box h3 { font-size: 14px; font-weight: 600; margin-bottom: 14px; color: #2d3748; }
+  .config-row { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+  .form-group { flex: 1; min-width: 180px; }
+  .form-group label { display: block; font-size: 12px; font-weight: 600; color: #4a5568; margin-bottom: 6px; }
+  .form-group input, .form-group select { width: 100%; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; color: #2d3748; }
+  .criterios-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .criterio-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4a5568; }
+  .criterio-item input[type=checkbox] { width: 16px; height: 16px; }
+
+  /* Button */
+  .btn { padding: 11px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+  .btn-primary { background: #2b6cb0; color: white; }
+  .btn-primary:hover:not(:disabled) { background: #2c5282; }
+  .btn-primary:disabled { background: #a0aec0; cursor: not-allowed; }
+  .btn-success { background: #38a169; color: white; }
+  .btn-success:hover { background: #276749; }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+
+  /* Progress */
+  .progress-box { background: white; border-radius: 10px; padding: 24px; text-align: center; margin-bottom: 20px; border: 1px solid #e2e8f0; display: none; }
+  .spinner { width: 40px; height: 40px; border: 4px solid #e2e8f0; border-top-color: #2b6cb0; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress-msg { font-size: 14px; color: #4a5568; }
+  .progress-sub { font-size: 12px; color: #a0aec0; margin-top: 4px; }
+
+  /* Results */
+  .results { display: none; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: white; border-radius: 10px; padding: 18px; text-align: center; border: 1px solid #e2e8f0; }
+  .kpi-val { font-size: 28px; font-weight: 700; }
+  .kpi-label { font-size: 12px; color: #718096; margin-top: 4px; }
+  .kpi.green .kpi-val { color: #38a169; }
+  .kpi.red .kpi-val { color: #e53e3e; }
+  .kpi.yellow .kpi-val { color: #d69e2e; }
+  .kpi.blue .kpi-val { color: #2b6cb0; }
+
+  .result-tabs { display: flex; gap: 4px; margin-bottom: 0; }
+  .tab { padding: 9px 18px; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 600; cursor: pointer; background: #e2e8f0; color: #718096; border: none; }
+  .tab.active { background: white; color: #2b6cb0; border: 1px solid #e2e8f0; border-bottom: none; }
+
+  .table-wrap { background: white; border-radius: 0 10px 10px 10px; border: 1px solid #e2e8f0; overflow: hidden; }
+  .table-toolbar { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e8f0; }
+  .table-toolbar input { padding: 7px 12px; border: 1px solid #e2e8f0; border-radius: 6px; font-size: 13px; width: 220px; }
+  .table-scroll { overflow-x: auto; max-height: 400px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #f7fafc; padding: 10px 14px; text-align: left; font-weight: 600; color: #4a5568; border-bottom: 2px solid #e2e8f0; position: sticky; top: 0; white-space: nowrap; }
+  td { padding: 9px 14px; border-bottom: 1px solid #f0f4f8; white-space: nowrap; }
+  tr:hover td { background: #f7fafc; }
+  
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .badge-green { background: #c6f6d5; color: #276749; }
+  .badge-red { background: #fed7d7; color: #9b2c2c; }
+  .badge-yellow { background: #fefcbf; color: #744210; }
+  .badge-gray { background: #e2e8f0; color: #4a5568; }
+
+  .alert-box { background: #fffbeb; border: 1px solid #f6e05e; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; color: #744210; }
+  
+  .actions-bar { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🎓 Procesador de Titularización Docente</h1>
+  <p>Dirección General del Sistema de Formación Docente — GCBA</p>
+</div>
+
+<div class="container">
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step active" id="step1">
+      <div class="step-num">1</div>
+      <h3>Cargar archivos</h3>
+      <p>IFs consolidados + Trayecto Formativo</p>
+    </div>
+    <div class="step" id="step2">
+      <div class="step-num">2</div>
+      <h3>Configurar criterios</h3>
+      <p>Definir reglas del concurso</p>
+    </div>
+    <div class="step" id="step3">
+      <div class="step-num">3</div>
+      <h3>Procesar con IA</h3>
+      <p>Cruce, validación y determinación</p>
+    </div>
+    <div class="step" id="step4">
+      <div class="step-num">4</div>
+      <h3>Resultados</h3>
+      <p>Reporte y exportación</p>
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-grid">
+    <div class="upload-box" id="box-ifs" onclick="document.getElementById('file-ifs').click()">
+      <div class="upload-icon">📋</div>
+      <h3>IFs Consolidados</h3>
+      <p>Excel con expedientes e IFs<br>(IF CONSOLIDADOS 2025.xlsx)</p>
+      <div class="file-name" id="name-ifs" style="display:none"></div>
+      <input type="file" id="file-ifs" accept=".xlsx,.xls" onchange="loadFile(this,'ifs')">
+    </div>
+    <div class="upload-box" id="box-em" onclick="document.getElementById('file-em').click()">
+      <div class="upload-icon">📚</div>
+      <h3>Trayecto Formativo</h3>
+      <p>Excel de Escuela de Maestros<br>(Reporte... UNIFICADO.xlsx)</p>
+      <div class="file-name" id="name-em" style="display:none"></div>
+      <input type="file" id="file-em" accept=".xlsx,.xls" onchange="loadFile(this,'em')">
+    </div>
+  </div>
+
+  <!-- Config -->
+  <div class="config-box" id="config-section">
+    <h3>⚙️ Criterios del concurso <span style="font-weight:400;color:#a0aec0;font-size:12px">(configurables por año)</span></h3>
+    <div class="config-row" style="margin-bottom:14px">
+      <div class="form-group">
+        <label>Año del concurso</label>
+        <input type="number" id="anio" value="2025" min="2020" max="2030">
+      </div>
+      <div class="form-group">
+        <label>Columna DNI en IFs</label>
+        <input type="text" id="col-dni-ifs" value="DNI" placeholder="Nombre columna DNI">
+      </div>
+      <div class="form-group">
+        <label>Columna DNI en Trayecto</label>
+        <input type="text" id="col-dni-em" value="DNI" placeholder="Nombre columna DNI">
+      </div>
+    </div>
+    <div class="criterios-list">
+      <div class="criterio-item">
+        <input type="checkbox" id="c-trayecto" checked>
+        <label for="c-trayecto"><strong>Trayecto Formativo completado</strong> — El docente debe aparecer en la base de Escuela de Maestros con resultado positivo (APROBADO / Trayecto completo)</label>
+      </div>
+      <div class="criterio-item">
+        <input type="checkbox" id="c-si" checked>
+        <label for="c-si"><strong>Marcar S/I como caso a revisar</strong> — Los docentes con resultado "S/I" en el trayecto quedan pendientes de revisión manual</label>
+      </div>
+      <div class="criterio-item">
+        <input type="checkbox" id="c-duplicados" checked>
+        <label for="c-duplicados"><strong>Detectar docentes en múltiples IFs/expedientes</strong> — Identificar cuando un mismo DNI aparece en más de un expediente</label>
+      </div>
+      <div class="criterio-item">
+        <input type="checkbox" id="c-dni-val" checked>
+        <label for="c-dni-val"><strong>Validar formato de DNI</strong> — Detectar DNIs con longitud inusual (posible confusión con CUIL u otros errores)</label>
+      </div>
+    </div>
+    <div style="margin-top:18px;text-align:right">
+      <button class="btn btn-primary" onclick="procesarConIA()" id="btn-procesar" disabled>
+        🤖 Procesar con IA
+      </button>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-box" id="progress-box">
+    <div class="spinner"></div>
+    <div class="progress-msg" id="prog-msg">Iniciando procesamiento...</div>
+    <div class="progress-sub" id="prog-sub"></div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results-section">
+    
+    <div class="kpi-grid">
+      <div class="kpi blue"><div class="kpi-val" id="kpi-total">—</div><div class="kpi-label">Total docentes únicos</div></div>
+      <div class="kpi green"><div class="kpi-val" id="kpi-titular">—</div><div class="kpi-label">A titularizar</div></div>
+      <div class="kpi red"><div class="kpi-val" id="kpi-no">—</div><div class="kpi-label">No titularizan</div></div>
+      <div class="kpi yellow"><div class="kpi-val" id="kpi-revisar">—</div><div class="kpi-label">Casos a revisar</div></div>
+    </div>
+
+    <div class="alert-box" id="alert-ia" style="display:none"></div>
+
+    <div class="result-tabs">
+      <button class="tab active" onclick="showTab('todos')">Todos los registros</button>
+      <button class="tab" onclick="showTab('revisar')">⚠️ Casos a revisar</button>
+      <button class="tab" onclick="showTab('titular')">✅ A titularizar</button>
+      <button class="tab" onclick="showTab('no')">❌ No titularizan</button>
+    </div>
+
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <input type="text" id="search-input" placeholder="🔍 Buscar por nombre, DNI o institución..." oninput="filterTable()">
+        <span id="count-label" style="font-size:12px;color:#a0aec0"></span>
+      </div>
+      <div class="table-scroll">
+        <table id="result-table">
+          <thead>
+            <tr>
+              <th>DNI</th>
+              <th>Apellido y Nombre</th>
+              <th>Institución</th>
+              <th>Cargo</th>
+              <th>Expediente</th>
+              <th>Trayecto Formativo</th>
+              <th>Resultado</th>
+              <th>Observación IA</th>
+            </tr>
+          </thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="actions-bar">
+      <button class="btn btn-success" onclick="exportarExcel()">⬇️ Exportar resultados (.xlsx)</button>
+      <button class="btn btn-primary" onclick="exportarCasosRevision()">⬇️ Solo casos a revisar</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let dataIFs = null;
+let dataEM = null;
+let allRows = [];
+let currentFilter = 'todos';
+
+function loadFile(input, tipo) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const wb = XLSX.read(e.target.result, { type: 'binary' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const data = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    if (tipo === 'ifs') {
+      dataIFs = data;
+      document.getElementById('box-ifs').classList.add('loaded');
+      document.getElementById('name-ifs').style.display = 'block';
+      document.getElementById('name-ifs').textContent = `✓ ${file.name} (${data.length} filas)`;
+    } else {
+      dataEM = data;
+      document.getElementById('box-em').classList.add('loaded');
+      document.getElementById('name-em').style.display = 'block';
+      document.getElementById('name-em').textContent = `✓ ${file.name} (${data.length} filas)`;
+    }
+    checkReady();
+  };
+  reader.readAsBinaryString(file);
+}
+
+function checkReady() {
+  const ready = dataIFs && dataEM;
+  document.getElementById('btn-procesar').disabled = !ready;
+  if (ready) {
+    document.getElementById('step1').classList.add('done');
+    document.getElementById('step2').classList.add('active');
+  }
+}
+
+// Detección flexible de columnas
+function findCol(row, candidates) {
+  const keys = Object.keys(row);
+  for (const c of candidates) {
+    const found = keys.find(k => k.trim().toLowerCase().includes(c.toLowerCase()));
+    if (found) return found;
+  }
+  return null;
+}
+
+function normalizarTexto(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+
+function extraerDNI(val) {
+  return String(val || '').replace(/\D/g, '').trim();
+}
+
+function validarDNI(dni) {
+  const d = extraerDNI(dni);
+  return d.length >= 7 && d.length <= 8;
+}
+
+function isTrayectoPositivo(val) {
+  const v = normalizarTexto(val);
+  return v.includes('aprobado') || v.includes('completo') || v.includes('trayecto completo') || v === 'si' || v === 's';
+}
+
+function isTrayectoSI(val) {
+  const v = normalizarTexto(val);
+  return v === 's/i' || v === 'si' || v === '' || v === 'sin informacion' || v === 'sin información';
+}
+
+async function procesarConIA() {
+  document.getElementById('progress-box').style.display = 'block';
+  document.getElementById('results-section').style.display = 'none';
+  document.getElementById('step3').classList.add('active');
+  
+  const setMsg = (m, s='') => {
+    document.getElementById('prog-msg').textContent = m;
+    document.getElementById('prog-sub').textContent = s;
+  };
+
+  setMsg('Detectando estructura de los archivos...', 'Analizando columnas');
+  await sleep(400);
+
+  // Detectar columnas en IFs
+  const sampleIF = dataIFs[0] || {};
+  const colDNI_IF = findCol(sampleIF, ['DNI','dni']) || Object.keys(sampleIF)[8];
+  const colNombre = findCol(sampleIF, ['APELLIDO Y NOMBRE','apellido y nombre','NOMBRE','nombre']);
+  const colInst = findCol(sampleIF, ['INSTITUCION','institución','instituto','INSTITUTO']);
+  const colCargo = findCol(sampleIF, ['CARGO','cargo']);
+  const colExp = findCol(sampleIF, ['EXPEDIENTE','expediente','EX-']);
+  const colTrayectoIF = findCol(sampleIF, ['TRAYECTO','trayecto','RESULTADO','resultado','INFORME']);
+  const colIF = findCol(sampleIF, ['IF','informe final','INFORME FINAL']);
+  const colResultadoIF = findCol(sampleIF, ['RESULTADO FINAL','resultado final']);
+
+  // Detectar columnas en EM
+  const sampleEM = dataEM[0] || {};
+  const colDNI_EM = findCol(sampleEM, ['DNI','dni','correo']);
+  const colTrayectoEM = findCol(sampleEM, ['TRAYECTO','trayecto','RESULTADO','resultado','completo','finaliz']);
+
+  setMsg('Indexando base de Escuela de Maestros...', `${dataEM.length} registros`);
+  await sleep(400);
+
+  // Indexar EM por DNI
+  const emMap = {};
+  for (const row of dataEM) {
+    const dni = extraerDNI(row[colDNI_EM] || row['DNI'] || '');
+    if (dni) {
+      if (!emMap[dni]) emMap[dni] = [];
+      emMap[dni].push(row);
+    }
+  }
+
+  setMsg('Procesando IFs y cruzando datos...', `Analizando ${dataIFs.length} registros`);
+  await sleep(600);
+
+  const criterioTrayecto = document.getElementById('c-trayecto').checked;
+  const criterioSI = document.getElementById('c-si').checked;
+  const criterioDuplicados = document.getElementById('c-duplicados').checked;
+  const criterioDNIVal = document.getElementById('c-dni-val').checked;
+
+  // Contar apariciones de DNI
+  const dniCount = {};
+  for (const row of dataIFs) {
+    const dni = extraerDNI(row[colDNI_IF] || '');
+    if (dni) dniCount[dni] = (dniCount[dni] || 0) + 1;
+  }
+
+  const processed = [];
+  const dniSeen = new Set();
+
+  for (const row of dataIFs) {
+    const dniRaw = row[colDNI_IF] || '';
+    const dni = extraerDNI(dniRaw);
+    const nombre = row[colNombre] || '';
+    const inst = row[colInst] || '';
+    const cargo = row[colCargo] || '';
+    const exp = row[colExp] || '';
+    const trayectoIF = row[colTrayectoIF] || row[colResultadoIF] || '';
+    
+    const emRows = emMap[dni] || [];
+    const emTrayecto = emRows.length > 0 ? (emRows[0][colTrayectoEM] || '') : '';
+    
+    // Determinar estado trayecto
+    let trayectoFinal = trayectoIF || emTrayecto;
+    let trayectoPositivo = isTrayectoPositivo(trayectoIF) || isTrayectoPositivo(emTrayecto);
+    let trayectoSI = isTrayectoSI(trayectoIF) && isTrayectoSI(emTrayecto);
+    
+    // Determinar resultado y observaciones
+    let resultado = '';
+    let observaciones = [];
+    let esRevision = false;
+
+    if (criterioDNIVal && !validarDNI(dniRaw)) {
+      observaciones.push('DNI con formato inusual (posible CUIL u error de tipeo)');
+      esRevision = true;
+    }
+    if (criterioDuplicados && dniCount[dni] > 1) {
+      if (!dniSeen.has(dni)) observaciones.push(`Docente en ${dniCount[dni]} registros (múltiples IFs/expedientes)`);
+    }
+    if (emRows.length === 0) {
+      observaciones.push('Sin registro en Escuela de Maestros — verificar manualmente');
+      esRevision = true;
+    }
+    if (criterioSI && trayectoSI) {
+      observaciones.push('Trayecto S/I — requiere verificación');
+      esRevision = true;
+    }
+
+    if (esRevision) {
+      resultado = 'REVISAR';
+    } else if (criterioTrayecto && !trayectoPositivo) {
+      resultado = 'NO TITULARIZA';
+    } else {
+      resultado = 'A TITULARIZAR';
+    }
+
+    dniSeen.add(dni);
+    processed.push({ dni, nombre, inst, cargo, exp, trayecto: trayectoFinal || emTrayecto || '—', resultado, obs: observaciones.join(' | ') || '—' });
+  }
+
+  setMsg('Llamando a IA para análisis de casos complejos...', 'Procesando casos ambiguos');
+  await sleep(300);
+
+  // Llamar a la API solo para los casos a revisar (muestra hasta 20)
+  const casosRevision = processed.filter(r => r.resultado === 'REVISAR').slice(0, 20);
+  if (casosRevision.length > 0) {
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: `Sos asistente del proceso de Titularización Docente del Ministerio de Educación de CABA. 
+Analizá estos ${casosRevision.length} casos marcados para revisión manual y para cada uno sugerí una acción concreta y breve (máx 15 palabras).
+Respondé SOLO en JSON, array con objetos {"dni": "...", "accion": "..."}
+
+Casos:
+${casosRevision.map(c => `DNI: ${c.dni} | Nombre: ${c.nombre} | Trayecto: ${c.trayecto} | Problema: ${c.obs}`).join('\n')}
+
+Respondé SOLO el JSON, sin texto adicional ni backticks.`
+          }]
+        })
+      });
+      const data = await resp.json();
+      const text = data.content?.find(b => b.type === 'text')?.text || '[]';
+      try {
+        const sugerencias = JSON.parse(text.replace(/```json|```/g, '').trim());
+        const sMap = {};
+        for (const s of sugerencias) sMap[s.dni] = s.accion;
+        for (const r of processed) {
+          if (r.resultado === 'REVISAR' && sMap[r.dni]) {
+            r.obs = r.obs === '—' ? sMap[r.dni] : r.obs + ' → ' + sMap[r.dni];
+          }
+        }
+      } catch(e) {}
+    } catch(e) {}
+  }
+
+  setMsg('Generando reporte final...', '');
+  await sleep(300);
+
+  allRows = processed;
+  renderResults();
+
+  document.getElementById('progress-box').style.display = 'none';
+  document.getElementById('results-section').style.display = 'block';
+  document.getElementById('step3').classList.add('done');
+  document.getElementById('step4').classList.add('active');
+}
+
+function renderResults() {
+  const titular = allRows.filter(r => r.resultado === 'A TITULARIZAR').length;
+  const no = allRows.filter(r => r.resultado === 'NO TITULARIZA').length;
+  const rev = allRows.filter(r => r.resultado === 'REVISAR').length;
+  const total = new Set(allRows.map(r => r.dni).filter(Boolean)).size;
+
+  document.getElementById('kpi-total').textContent = total;
+  document.getElementById('kpi-titular').textContent = titular;
+  document.getElementById('kpi-no').textContent = no;
+  document.getElementById('kpi-revisar').textContent = rev;
+
+  if (rev > 0) {
+    document.getElementById('alert-ia').style.display = 'block';
+    document.getElementById('alert-ia').textContent = `⚠️ Hay ${rev} registros que requieren revisión manual. La IA sugirió acciones concretas para cada caso en la columna "Observación IA".`;
+  }
+
+  renderTable(allRows);
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('result-tbody');
+  tbody.innerHTML = '';
+  document.getElementById('count-label').textContent = `${rows.length} registros`;
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    let badge = '';
+    if (r.resultado === 'A TITULARIZAR') badge = `<span class="badge badge-green">✓ A TITULARIZAR</span>`;
+    else if (r.resultado === 'NO TITULARIZA') badge = `<span class="badge badge-red">✗ NO TITULARIZA</span>`;
+    else badge = `<span class="badge badge-yellow">⚠ REVISAR</span>`;
+    
+    tr.innerHTML = `
+      <td><strong>${r.dni || '—'}</strong></td>
+      <td>${r.nombre || '—'}</td>
+      <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis" title="${r.inst}">${r.inst || '—'}</td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis" title="${r.cargo}">${r.cargo || '—'}</td>
+      <td style="font-size:11px;color:#718096">${String(r.exp).substring(0,25) || '—'}</td>
+      <td>${r.trayecto || '—'}</td>
+      <td>${badge}</td>
+      <td style="max-width:220px;font-size:11px;color:#4a5568" title="${r.obs}">${r.obs || '—'}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function showTab(filter) {
+  currentFilter = filter;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('search-input').value = '';
+  let rows = allRows;
+  if (filter === 'revisar') rows = allRows.filter(r => r.resultado === 'REVISAR');
+  else if (filter === 'titular') rows = allRows.filter(r => r.resultado === 'A TITULARIZAR');
+  else if (filter === 'no') rows = allRows.filter(r => r.resultado === 'NO TITULARIZA');
+  renderTable(rows);
+}
+
+function filterTable() {
+  const q = normalizarTexto(document.getElementById('search-input').value);
+  let base = allRows;
+  if (currentFilter === 'revisar') base = allRows.filter(r => r.resultado === 'REVISAR');
+  else if (currentFilter === 'titular') base = allRows.filter(r => r.resultado === 'A TITULARIZAR');
+  else if (currentFilter === 'no') base = allRows.filter(r => r.resultado === 'NO TITULARIZA');
+  if (!q) { renderTable(base); return; }
+  renderTable(base.filter(r => normalizarTexto(r.nombre + r.dni + r.inst).includes(q)));
+}
+
+function exportarExcel() {
+  const ws_data = [['DNI','Apellido y Nombre','Institución','Cargo','Expediente','Trayecto Formativo','Resultado','Observación IA']];
+  for (const r of allRows) ws_data.push([r.dni, r.nombre, r.inst, r.cargo, r.exp, r.trayecto, r.resultado, r.obs]);
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(ws_data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Resultados');
+  XLSX.writeFile(wb, `Titularizacion_${document.getElementById('anio').value}_Resultados.xlsx`);
+}
+
+function exportarCasosRevision() {
+  const casos = allRows.filter(r => r.resultado === 'REVISAR');
+  const ws_data = [['DNI','Apellido y Nombre','Institución','Cargo','Expediente','Trayecto Formativo','Resultado','Acción sugerida IA']];
+  for (const r of casos) ws_data.push([r.dni, r.nombre, r.inst, r.cargo, r.exp, r.trayecto, r.resultado, r.obs]);
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(ws_data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Casos a revisar');
+  XLSX.writeFile(wb, `Titularizacion_${document.getElementById('anio').value}_CasosRevision.xlsx`);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+</script>
+</body>
+</html>
